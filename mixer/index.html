@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mixing Helper</title>
+<meta name="theme-color" content="#00a86b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mixing Helper">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eefaf4);--soft:light-dark(#5a5a5a,#a9c7b8);--g:#00a86b;--p:light-dark(#ffd6e0,#4a2430);--line:light-dark(#e3e3e3,#1d3b2e);--card:light-dark(#f6f8f7,#0a2419)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:0 16px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--g);color:#fff;padding:22px 16px 20px}
+header div{max-width:640px;margin:0 auto}
+h1{font-size:clamp(30px,8vw,42px);line-height:1.05;margin:0;font-weight:800}
+header p{margin:6px 0 0;font-size:16px;opacity:.95}
+</style>
+<header><div><h1>Mixing helper</h1><p>Answer 3 questions. It tells you which line to draw to.</p></div></header>
+
+<style>
+.result{background:var(--p);margin:0 -16px;padding:18px 16px 20px}
+.big{font-size:clamp(40px,13vw,64px);font-weight:800;line-height:1}
+.big small{font-size:.4em;font-weight:600}
+.say{font-size:18px;margin:6px 0 12px}
+svg{display:block;width:100%;height:auto}
+.warn{background:#fff3c4;color:#3d3000;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
+.warn:empty{display:none}
+</style>
+<section class="result" aria-live="polite">
+  <div class="big" id="units">–</div>
+  <p class="say" id="say">Fill in the steps below.</p>
+  <svg id="syr" viewBox="0 0 360 70" role="img" aria-label="Syringe showing where to draw"></svg>
+  <div class="warn" id="warn"></div>
+</section>
+
+<style>
+.step{border-bottom:1px solid var(--line);padding:20px 0}
+.step h2{font-size:20px;margin:0 0 4px;display:flex;gap:10px;align-items:center}
+.n{background:var(--g);color:#fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:16px;flex:none}
+.hint{color:var(--soft);margin:0 0 12px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chips button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.row{display:flex;gap:8px;align-items:center}
+input,select{font:inherit;font-size:18px;min-height:48px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.unit{font-weight:600;flex:none}
+select.u{width:auto;flex:none}
+</style>
+<main>
+<div class="step">
+  <h2><span class="n">1</span>How much is in the vial?</h2>
+  <p class="hint">It's printed on the vial label, usually in mg.</p>
+  <div class="chips" data-for="mg"></div>
+  <div class="row"><input id="mg" type="number" inputmode="decimal" min="0" step="any" value="10"><span class="unit">mg</span></div>
+</div>
+
+<div class="step">
+  <h2><span class="n">2</span>How much water goes in?</h2>
+  <p class="hint">Bacteriostatic water you add to the vial, in mL. More water means a bigger, easier-to-read draw.</p>
+  <div class="chips" data-for="ml"></div>
+  <div class="row"><input id="ml" type="number" inputmode="decimal" min="0" step="any" value="2"><span class="unit">mL</span></div>
+</div>
+
+<div class="step">
+  <h2><span class="n">3</span>What dose do you want?</h2>
+  <p class="hint">Enter your own dose. This page does the math only — it doesn't suggest how much to take.</p>
+  <div class="row"><input id="dose" type="number" inputmode="decimal" min="0" step="any" value="250" aria-label="Dose"><select id="du" class="u" aria-label="Dose unit"><option value="mcg">mcg</option><option value="mg">mg</option></select></div>
+</div>
+
+<div class="step">
+  <h2><span class="n">4</span>Which syringe?</h2>
+  <p class="hint">Insulin syringes (U-100). The size is printed on the package.</p>
+  <div class="chips" data-for="cap"></div>
+  <input id="cap" type="hidden" value="100">
+</div>
+
+<style>
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0}
+.facts div{background:var(--card);border-radius:12px;padding:12px}
+.facts b{display:block;font-size:20px}
+.facts span{font-size:13px;color:var(--soft)}
+details{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:10px}
+summary{font-weight:600;cursor:pointer;min-height:28px}
+details p,details li{font-size:15px}
+.fine{font-size:13px;color:var(--soft);margin-top:20px}
+</style>
+<div class="facts">
+  <div><b id="conc">–</b><span>per 1 unit on the syringe</span></div>
+  <div><b id="per">–</b><span>doses in this vial</span></div>
+  <div><b id="mlout">–</b><span>mL per dose</span></div>
+</div>
+
+<details>
+  <summary>How the math works</summary>
+  <p>Vial mg ÷ water mL = strength per mL. Your dose ÷ that strength = mL to draw. On a U-100 insulin syringe, 1 mL = 100 units, so mL × 100 = the line to draw to.</p>
+  <p>Example: 10 mg in 2 mL = 5 mg per mL. A 250 mcg (0.25 mg) dose = 0.05 mL = 5 units.</p>
+</details>
+<details>
+  <summary>Mixing tips</summary>
+  <ul>
+    <li>Wipe both vial tops with an alcohol swab first.</li>
+    <li>Let the water run slowly down the inside wall of the vial — don't spray it straight onto the powder.</li>
+    <li>Swirl gently or let it sit. Don't shake.</li>
+    <li>Write the date and how much water you used on the vial.</li>
+    <li>Use a new sterile syringe every time and never share them.</li>
+  </ul>
+</details>
+<p class="fine">This only does arithmetic. Double-check the numbers on your vial, and if anything doesn't look right, don't use it until you've checked with someone you trust.</p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const presets={mg:[2,5,10,20,50],ml:[1,2,3,5],cap:[[30,'0.3 mL · 30 units'],[50,'0.5 mL · 50 units'],[100,'1 mL · 100 units']]};
+const fmt=(x,d=2)=>Number.isFinite(x)?(+x.toFixed(d)).toLocaleString():'–';
+
+for(const box of document.querySelectorAll('.chips')){
+  const id=box.dataset.for;
+  box.innerHTML=presets[id].map(p=>{const [v,l]=Array.isArray(p)?p:[p,p+(id==='mg'?' mg':' mL')];return `<button type="button" data-v="${v}">${l}</button>`}).join('');
+  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(id).value=b.dataset.v;$(id).dispatchEvent(new Event('input',{bubbles:true}))});
+}
+
+function syringe(units,cap){
+  const svg=$('syr'),x0=30,x1=300,w=x1-x0;
+  const fill=Math.max(0,Math.min(units,cap))/cap*w;
+  const step=cap<=30?1:cap<=50?1:2, big=cap<=50?5:10;
+  let ticks='';
+  for(let u=0;u<=cap;u+=step){const x=x0+u/cap*w,m=u%big===0;ticks+=`<line x1="${x}" x2="${x}" y1="18" y2="${m?32:26}" stroke="currentColor" stroke-width="${m?1.4:.7}"/>`;if(m)ticks+=`<text x="${x}" y="14" font-size="9" text-anchor="middle" fill="currentColor">${u}</text>`}
+  const over=units>cap;
+  svg.innerHTML=`<g style="color:var(--ink)">
+  <rect x="${x0}" y="18" width="${w}" height="30" rx="4" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+  <rect x="${x0}" y="20" width="${fill}" height="26" fill="${over?'#d33':'#00a86b'}" opacity=".85"/>
+  ${ticks}
+  <rect x="${x0+fill-3}" y="16" width="6" height="34" fill="currentColor"/>
+  <rect x="${x0+fill+3}" y="29" width="${Math.max(0,x1+40-(x0+fill+3))}" height="8" fill="currentColor" opacity=".5"/>
+  <rect x="${x1+40}" y="14" width="8" height="38" rx="2" fill="currentColor"/>
+  <rect x="10" y="30" width="20" height="6" fill="currentColor"/><line x1="0" y1="33" x2="10" y2="33" stroke="currentColor" stroke-width="1.5"/>
+  </g>`;
+}
+
+function calc(){
+  const mg=+$('mg').value, ml=+$('ml').value, cap=+$('cap').value;
+  let dose=+$('dose').value; const doseMg=$('du').value==='mcg'?dose/1000:dose;
+  for(const b of document.querySelectorAll('.chips button')){const id=b.parentNode.dataset.for;b.setAttribute('aria-pressed',+b.dataset.v===+$(id).value)}
+  const warn=[];
+  if(!(mg>0&&ml>0&&doseMg>0)){$('units').textContent='–';$('say').textContent='Fill in the steps below.';['conc','per','mlout'].forEach(i=>$(i).textContent='–');$('warn').textContent='';syringe(0,cap);return}
+  const perMl=mg/ml, drawMl=doseMg/perMl, units=drawMl*100, perUnitMcg=perMl*1000/100, doses=mg/doseMg;
+  $('units').innerHTML=`${fmt(units,1)} <small>units</small>`;
+  $('say').textContent=`Draw to the ${fmt(units,1)} line on the syringe.`;
+  $('conc').textContent=perUnitMcg>=1000?fmt(perUnitMcg/1000)+' mg':fmt(perUnitMcg,1)+' mcg';
+  $('per').textContent=fmt(Math.floor(doses+1e-9),0);
+  $('mlout').textContent=fmt(drawMl,3);
+  if(units>cap)warn.push(`That's more than this syringe holds (${cap} units). Use a bigger syringe, or use less water so the dose is more concentrated.`);
+  if(units<3)warn.push('That draw is very small and hard to measure. Adding more water makes the line bigger and easier to hit.');
+  if(doseMg>mg)warn.push('This dose is more than the whole vial. Check that mcg and mg are right.');
+  if(Math.abs(units-Math.round(units))>.05&&units>=3)warn.push(`Most syringe lines are whole units — ${fmt(units,1)} sits between ${Math.floor(units)} and ${Math.ceil(units)}.`);
+  $('warn').innerHTML=warn.map(w=>`<div>${w}</div>`).join('');
+  syringe(units,cap);
+}
+document.addEventListener('input',calc);document.addEventListener('change',calc);
+calc();
+}
+</script>
+</body>
+</html>
