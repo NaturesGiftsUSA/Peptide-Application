@@ -125,7 +125,7 @@ details p,details li{font-size:15px}
 <script>
 {
 const $=i=>document.getElementById(i);
-const presets={mg:[2,5,10,20,50],ml:[1,2,3,5],cap:[[30,'0.3 mL · 30 units'],[50,'0.5 mL · 50 units'],[100,'1 mL · 100 units']]};
+const presets={mg:[2,5,10,20,30,50],ml:[1,2,3,5],cap:[[30,'0.3 mL · 30 units'],[50,'0.5 mL · 50 units'],[100,'1 mL · 100 units']]};
 const fmt=(x,d=2)=>Number.isFinite(x)?(+x.toFixed(d)).toLocaleString():'–';
 
 for(const box of document.querySelectorAll('.chips')){
