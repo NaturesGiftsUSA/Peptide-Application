@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eefaf4);--soft:light-dark(#5a5a5a,#a9c7b8);--g:#00a86b;--p:light-dark(#ffd6e0,#4a2430);--line:light-dark(#e3e3e3,#1d3b2e);--card:light-dark(#f6f8f7,#0a2419)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -70,9 +71,13 @@ select.u{width:auto;flex:none}
 <main>
 <div class="step">
   <h2><span class="n">1</span>How much is in the vial?</h2>
-  <p class="hint">It's printed on the vial label, usually in mg.</p>
-  <div class="chips" data-for="mg"></div>
-  <div class="row"><input id="mg" type="number" inputmode="decimal" min="0" step="any" value="10"><span class="unit">mg</span></div>
+  <p class="hint">Check the label: is it in mg or IU? (HGH is usually IU.)</p>
+  <div class="chips" data-for="vu"></div>
+  <input id="vu" type="hidden" value="mg">
+  <p class="hint" id="iunote" hidden><b>Heads up:</b> IU on the vial and "units" on the syringe are not the same thing. This page converts for you.</p>
+  <div class="chips" data-for="mgs" data-target="mg"></div>
+  <div class="chips" data-for="ius" data-target="mg" hidden></div>
+  <div class="row"><input id="mg" type="number" inputmode="decimal" min="0" step="any" value="10" aria-label="Amount in vial"><span class="unit" id="vul">mg</span></div>
 </div>
 
 <div class="step">
@@ -132,13 +137,15 @@ details p,details li{font-size:15px}
 <script>
 {
 const $=i=>document.getElementById(i);
-const presets={mg:[2,5,10,20,30,50],ml:[1,2,3,5],cap:[[30,'0.3 mL · 30 units'],[50,'0.5 mL · 50 units'],[100,'1 mL · 100 units']]};
+const presets={vu:[['mg','Labeled in mg'],['IU','Labeled in IU']],mgs:[[2,'2 mg'],[5,'5 mg'],[10,'10 mg'],[20,'20 mg'],[30,'30 mg'],[50,'50 mg']],ius:[[10,'10 IU'],[12,'12 IU'],[15,'15 IU'],[24,'24 IU'],[36,'36 IU']],ml:[1,2,3,5],cap:[[30,'0.3 mL · 30 units'],[50,'0.5 mL · 50 units'],[100,'1 mL · 100 units']]};
 const fmt=(x,d=2)=>Number.isFinite(x)?(+x.toFixed(d)).toLocaleString():'–';
 
 for(const box of document.querySelectorAll('.chips')){
-  const id=box.dataset.for;
-  box.innerHTML=presets[id].map(p=>{const [v,l]=Array.isArray(p)?p:[p,p+(id==='mg'?' mg':' mL')];return `<button type="button" data-v="${v}">${l}</button>`}).join('');
-  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(id).value=b.dataset.v;$(id).dispatchEvent(new Event('input',{bubbles:true}))});
+  const id=box.dataset.for, tgt=box.dataset.target||id;
+  box.innerHTML=presets[id].map(p=>{const [v,l]=Array.isArray(p)?p:[p,p+' mL'];return `<button type="button" data-v="${v}">${l}</button>`}).join('');
+  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(id==='vu'&&$('vu').value!==b.dataset.v){$('mg').value=b.dataset.v==='IU'?15:10;$('dose').value=''}
+    $(tgt).value=b.dataset.v;$(tgt).dispatchEvent(new Event('input',{bubbles:true}))});
 }
 
 function syringe(units,cap){
@@ -162,20 +169,26 @@ function syringe(units,cap){
 
 function calc(){
   const mg=+$('mg').value, ml=+$('ml').value, cap=+$('cap').value;
-  let dose=+$('dose').value; const doseMg=$('du').value==='mcg'?dose/1000:dose;
-  for(const b of document.querySelectorAll('.chips button')){const id=b.parentNode.dataset.for;b.setAttribute('aria-pressed',+b.dataset.v===+$(id).value)}
+  const iu=$('vu').value==='IU';
+  document.querySelector('[data-for=mgs]').hidden=iu;document.querySelector('[data-for=ius]').hidden=!iu;
+  $('iunote').hidden=!iu;$('vul').textContent=iu?'IU':'mg';
+  const du=$('du');
+  if(iu&&du.value!=='IU')du.innerHTML='<option value="IU">IU</option>';
+  if(!iu&&du.value==='IU')du.innerHTML='<option value="mcg">mcg</option><option value="mg">mg</option>';
+  let dose=+$('dose').value; const doseMg=iu?dose:(du.value==='mcg'?dose/1000:dose);
+  for(const b of document.querySelectorAll('.chips button')){const id=(b.parentNode.dataset.target||b.parentNode.dataset.for);const v=b.dataset.v,c=$(id).value;b.setAttribute('aria-pressed',isNaN(+v)?v===c:+v===+c)}
   const warn=[];
   if(!(mg>0&&ml>0&&doseMg>0)){$('units').textContent='–';$('say').textContent='Fill in the steps below.';$('detail').textContent='';['conc','per','mlout'].forEach(i=>$(i).textContent='–');$('warn').textContent='';syringe(0,cap);return}
   const perMl=mg/ml, drawMl=doseMg/perMl, units=drawMl*100, perUnitMcg=perMl*1000/100, doses=mg/doseMg;
   $('units').innerHTML=`${fmt(units,1)} <small>units</small>`;
   $('say').textContent=`Pull the plunger back to the ${fmt(units,1)} mark on your ${cap}-unit insulin syringe.`;
-  $('detail').textContent=`That's ${fmt(dose,3)} ${$('du').value}, from a ${fmt(mg)} mg vial mixed with ${fmt(ml)} mL of water.`;
-  $('conc').textContent=perUnitMcg>=1000?fmt(perUnitMcg/1000)+' mg':fmt(perUnitMcg,1)+' mcg';
+  $('detail').textContent=`That's ${fmt(dose,3)} ${$('du').value}, from a ${fmt(mg)} ${iu?'IU':'mg'} vial mixed with ${fmt(ml)} mL of water.`;
+  $('conc').textContent=iu?fmt(perMl/100,3)+' IU':perUnitMcg>=1000?fmt(perUnitMcg/1000)+' mg':fmt(perUnitMcg,1)+' mcg';
   $('per').textContent=fmt(Math.floor(doses+1e-9),0);
   $('mlout').textContent=fmt(drawMl,3);
   if(units>cap)warn.push(`That's more than this syringe holds (${cap} units). Use a bigger syringe, or use less water so the dose is more concentrated.`);
   if(units<3)warn.push('That draw is very small and hard to measure. Adding more water makes the line bigger and easier to hit.');
-  if(doseMg>mg)warn.push('This dose is more than the whole vial. Check that mcg and mg are right.');
+  if(doseMg>mg)warn.push('This dose is more than the whole vial. '+(iu?'Check the vial and dose numbers.':'Check that mcg and mg are right.'));
   if(Math.abs(units-Math.round(units))>.05&&units>=3)warn.push(`Most syringe lines are whole units — ${fmt(units,1)} sits between ${Math.floor(units)} and ${Math.ceil(units)}.`);
   $('warn').innerHTML=warn.map(w=>`<div>${w}</div>`).join('');
   syringe(units,cap);
